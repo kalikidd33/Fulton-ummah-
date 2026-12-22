@@ -1,0 +1,260 @@
+{
+  "entities": {
+    "CommunityProfile": {
+      "title": "CommunityProfile",
+      "description": "Non-PII public networking card visible to signed-in Fulton Ummah members.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["community"] },
+        "displayName": { "type": "string" },
+        "communityRole": { "type": "string" },
+        "area": { "type": "string" },
+        "profession": { "type": "string" },
+        "bio": { "type": "string" },
+        "interests": { "type": "array" },
+        "acceptingDms": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "visibility", "displayName", "communityRole", "area", "profession", "bio", "interests", "acceptingDms", "createdAt", "updatedAt"]
+    },
+    "PrivateSettings": {
+      "title": "PrivateSettings",
+      "description": "Owner-only PII contact info and prayer/event notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "notifyPrayers": { "type": "boolean" },
+        "notifyEvents": { "type": "boolean" },
+        "prayerMethod": { "type": "string", "enum": ["ISNA", "MWL", "EGYPT", "UMM_AL_QURA"] },
+        "asrHanafi": { "type": "boolean" },
+        "leadMinutes": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "phone", "notifyPrayers", "notifyEvents", "prayerMethod", "asrHanafi", "leadMinutes", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Real-time group chat room or 1:1 direct message thread.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "roomType": { "type": "string", "enum": ["community", "direct"] },
+        "description": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "array" },
+        "creatorId": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "lastSenderName": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["title", "roomType", "description", "memberUids", "memberNames", "creatorId", "lastMessageText", "lastSenderId", "lastSenderName", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single immutable message inside a conversation with denormalized access fields.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "roomType": { "type": "string", "enum": ["community", "direct"] },
+        "memberUids": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["conversationId", "roomType", "memberUids", "senderId", "senderName", "text", "createdAt"]
+    },
+    "ForumPost": {
+      "title": "ForumPost",
+      "description": "Islamic community forum discussion topic.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["community"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRole": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "likeCount": { "type": "integer" },
+        "replyCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["visibility", "authorId", "authorName", "authorRole", "category", "title", "body", "likeCount", "replyCount", "createdAt", "updatedAt"]
+    },
+    "ForumLike": {
+      "title": "ForumLike",
+      "description": "Per-user upvote marker on a forum post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "ForumReply": {
+      "title": "ForumReply",
+      "description": "Reply to a community forum post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["community"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRole": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["postId", "visibility", "authorId", "authorName", "authorRole", "body", "createdAt"]
+    },
+    "CommunityEvent": {
+      "title": "CommunityEvent",
+      "description": "Local Fulton, Missouri Muslim community event announcement.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["community"] },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "eventDateText": { "type": "string" },
+        "eventTimeText": { "type": "string" },
+        "eventEpochMillis": { "type": "integer" },
+        "description": { "type": "string" },
+        "rsvpCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["visibility", "creatorId", "creatorName", "title", "category", "location", "eventDateText", "eventTimeText", "eventEpochMillis", "description", "rsvpCount", "createdAt", "updatedAt"]
+    },
+    "EventRsvp": {
+      "title": "EventRsvp",
+      "description": "User RSVP marker for a community event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "createdAt"]
+    },
+    "DirectoryPlace": {
+      "title": "DirectoryPlace",
+      "description": "Community-contributed mosque, halal restaurant, or market listing.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["community"] },
+        "creatorId": { "type": "string" },
+        "name": { "type": "string" },
+        "placeType": { "type": "string", "enum": ["mosque", "restaurant", "market"] },
+        "halalTag": { "type": "string" },
+        "area": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "website": { "type": "string" },
+        "hours": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["visibility", "creatorId", "name", "placeType", "halalTag", "area", "address", "phone", "website", "hours", "notes", "createdAt", "updatedAt"]
+    },
+    "CharityProject": {
+      "title": "CharityProject",
+      "description": "Local Fulton & Mid-Missouri charity or sadaqah initiative tracking pledges.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["community"] },
+        "creatorId": { "type": "string" },
+        "title": { "type": "string" },
+        "organizer": { "type": "string" },
+        "category": { "type": "string" },
+        "summary": { "type": "string" },
+        "goalCents": { "type": "integer" },
+        "pledgedCents": { "type": "integer" },
+        "pledgeCount": { "type": "integer" },
+        "contactPhone": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "officialUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "funded"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["visibility", "creatorId", "title", "organizer", "category", "summary", "goalCents", "pledgedCents", "pledgeCount", "contactPhone", "contactEmail", "officialUrl", "status", "createdAt", "updatedAt"]
+    },
+    "CharityPledge": {
+      "title": "CharityPledge",
+      "description": "User-private record of a charity pledge commitment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectTitle": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "note": { "type": "string" },
+        "anonymous": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "projectId", "projectTitle", "amountCents", "note", "anonymous", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/community_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityProfile" },
+      "description": "Non-PII community networking directory profiles."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateSettings" },
+      "description": "Owner-only PII contact info and prayer/event alert settings."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Community group rooms and 1:1 direct message threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable chat messages with denormalized roomType and memberUids."
+    },
+    "/forum_posts/{postId}": {
+      "schema": { "$ref": "#/entities/ForumPost" },
+      "description": "Islamic community forum topics."
+    },
+    "/forum_posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/ForumLike" },
+      "description": "Per-user forum post like markers."
+    },
+    "/forum_posts/{postId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ForumReply" },
+      "description": "Threaded replies to forum topics."
+    },
+    "/community_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CommunityEvent" },
+      "description": "Fulton, Missouri community events and announcements."
+    },
+    "/community_events/{eventId}/rsvps/{userId}": {
+      "schema": { "$ref": "#/entities/EventRsvp" },
+      "description": "Per-user RSVP markers for community events."
+    },
+    "/directory_places/{placeId}": {
+      "schema": { "$ref": "#/entities/DirectoryPlace" },
+      "description": "Local mosques, halal restaurants, and markets."
+    },
+    "/charity_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CharityProject" },
+      "description": "Local charity and sadaqah projects."
+    },
+    "/users/{userId}/pledges/{pledgeId}": {
+      "schema": { "$ref": "#/entities/CharityPledge" },
+      "description": "Owner-only history of submitted charity pledges."
+    }
+  }
+}

@@ -1,0 +1,493 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+
+    function isValidCommunityProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.visibility == 'community' &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.communityRole is string && data.communityRole.size() >= 1 && data.communityRole.size() <= 40 &&
+             data.area is string && data.area.size() <= 80 &&
+             data.profession is string && data.profession.size() <= 80 &&
+             data.bio is string && data.bio.size() <= 400 &&
+             data.interests is list && data.interests.size() <= 10 &&
+             (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 40)) &&
+             data.acceptingDms is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrivateSettings(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.notifyPrayers is bool &&
+             data.notifyEvents is bool &&
+             data.prayerMethod in ['ISNA', 'MWL', 'EGYPT', 'UMM_AL_QURA'] &&
+             data.asrHanafi is bool &&
+             data.leadMinutes is int && data.leadMinutes >= 0 && data.leadMinutes <= 60 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.roomType in ['community', 'direct'] &&
+             data.description is string && data.description.size() <= 200 &&
+             data.memberUids is list && data.memberUids.size() <= 2 &&
+             (data.memberUids.size() == 0 || (data.memberUids[0] is string && data.memberUids[0].size() <= 128)) &&
+             data.memberNames is list && data.memberNames.size() <= 2 &&
+             (data.memberNames.size() == 0 || (data.memberNames[0] is string && data.memberNames[0].size() <= 80)) &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.lastSenderName is string && data.lastSenderName.size() <= 80 &&
+             isValidTimestamp(data.lastMessageAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.conversationId is string && isValidId(data.conversationId) &&
+             data.roomType in ['community', 'direct'] &&
+             data.memberUids is list && data.memberUids.size() <= 2 &&
+             (data.memberUids.size() == 0 || (data.memberUids[0] is string && data.memberUids[0].size() <= 128)) &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidForumPost(data) {
+      return data.visibility == 'community' &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.authorRole is string && data.authorRole.size() <= 40 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 5 && data.body.size() <= 4000 &&
+             data.likeCount is int && data.likeCount >= 0 &&
+             data.replyCount is int && data.replyCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidForumReply(data) {
+      return data.postId is string && isValidId(data.postId) &&
+             data.visibility == 'community' &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.authorRole is string && data.authorRole.size() <= 40 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCommunityEvent(data) {
+      return data.visibility == 'community' &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 160 &&
+             data.eventDateText is string && data.eventDateText.size() >= 2 && data.eventDateText.size() <= 40 &&
+             data.eventTimeText is string && data.eventTimeText.size() >= 2 && data.eventTimeText.size() <= 40 &&
+             data.eventEpochMillis is int && data.eventEpochMillis > 0 &&
+             data.description is string && data.description.size() <= 1500 &&
+             data.rsvpCount is int && data.rsvpCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryPlace(data) {
+      return data.visibility == 'community' &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.placeType in ['mosque', 'restaurant', 'market'] &&
+             data.halalTag is string && data.halalTag.size() <= 50 &&
+             data.area is string && data.area.size() >= 2 && data.area.size() <= 60 &&
+             data.address is string && data.address.size() >= 3 && data.address.size() <= 180 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.website is string && data.website.size() <= 200 &&
+             data.hours is string && data.hours.size() <= 120 &&
+             data.notes is string && data.notes.size() <= 400 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCharityProject(data) {
+      return data.visibility == 'community' &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.organizer is string && data.organizer.size() >= 2 && data.organizer.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1200 &&
+             data.goalCents is int && data.goalCents >= 100 && data.goalCents <= 1000000000 &&
+             data.pledgedCents is int && data.pledgedCents >= 0 && data.pledgedCents <= 1000000000 &&
+             data.pledgeCount is int && data.pledgeCount >= 0 &&
+             data.contactPhone is string && data.contactPhone.size() <= 40 &&
+             data.contactEmail is string && data.contactEmail.size() <= 120 &&
+             data.officialUrl is string && data.officialUrl.size() <= 240 &&
+             data.status in ['active', 'funded'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPledge(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && isValidId(data.projectId) &&
+             data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 120 &&
+             data.amountCents is int && data.amountCents >= 100 && data.amountCents <= 10000000 &&
+             data.note is string && data.note.size() <= 240 &&
+             data.anonymous is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. COMMUNITY PROFILES (Non-PII Networking Cards) ---
+    match /community_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().visibility == 'community';
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'visibility', 'displayName', 'communityRole', 'area', 'profession', 'bio', 'interests', 'acceptingDms', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'visibility', 'displayName', 'communityRole', 'area', 'profession', 'bio', 'interests', 'acceptingDms', 'createdAt', 'updatedAt']) &&
+                       isValidCommunityProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidCommunityProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'communityRole', 'area', 'profession', 'bio', 'interests', 'acceptingDms', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. PRIVATE USER SETTINGS & PII ---
+    match /users/{userId}/private/{docId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidId(docId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'phone', 'notifyPrayers', 'notifyEvents', 'prayerMethod', 'asrHanafi', 'leadMinutes', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'phone', 'notifyPrayers', 'notifyEvents', 'prayerMethod', 'asrHanafi', 'leadMinutes', 'updatedAt']) &&
+                       isValidPrivateSettings(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidId(docId) &&
+                       isValidPrivateSettings(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'notifyPrayers', 'notifyEvents', 'prayerMethod', 'asrHanafi', 'leadMinutes', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    // --- 3. USER PRIVATE PLEDGE HISTORY ---
+    match /users/{userId}/pledges/{pledgeId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(pledgeId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidId(pledgeId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'projectId', 'projectTitle', 'amountCents', 'note', 'anonymous', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'projectId', 'projectTitle', 'amountCents', 'note', 'anonymous', 'createdAt']) &&
+                       isValidPledge(incoming()) &&
+                       exists(/databases/$(database)/documents/charity_projects/$(incoming().projectId));
+
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(pledgeId) && request.auth.uid == userId;
+    }
+
+    // --- 4. CONVERSATIONS (Group Rooms & 1:1 DMs) ---
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() &&
+                    isValidId(conversationId) &&
+                    (existing().roomType == 'community' || request.auth.uid in existing().memberUids);
+
+      allow list: if isSignedIn() &&
+                     (existing().roomType == 'community' || request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       incoming().keys().hasAll(['title', 'roomType', 'description', 'memberUids', 'memberNames', 'creatorId', 'lastMessageText', 'lastSenderId', 'lastSenderName', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'roomType', 'description', 'memberUids', 'memberNames', 'creatorId', 'lastMessageText', 'lastSenderId', 'lastSenderName', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming()) &&
+                       incoming().creatorId == request.auth.uid &&
+                       (
+                         (incoming().roomType == 'community' && incoming().memberUids.size() == 0) ||
+                         (incoming().roomType == 'direct' && incoming().memberUids.size() == 2 && request.auth.uid in incoming().memberUids)
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       (existing().roomType == 'community' || request.auth.uid in existing().memberUids) &&
+                       incoming().roomType == existing().roomType &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().memberNames == existing().memberNames &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastSenderId', 'lastSenderName', 'lastMessageAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(conversationId) && existing().creatorId == request.auth.uid;
+
+      // --- MESSAGES SUBCOLLECTION (Denormalized access metadata) ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(conversationId) &&
+                      isValidId(messageId) &&
+                      (existing().roomType == 'community' || request.auth.uid in existing().memberUids);
+
+        allow list: if isSignedIn() &&
+                       (existing().roomType == 'community' || request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['conversationId', 'roomType', 'memberUids', 'senderId', 'senderName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['conversationId', 'roomType', 'memberUids', 'senderId', 'senderName', 'text', 'createdAt']) &&
+                         isValidMessage(incoming()) &&
+                         incoming().conversationId == conversationId &&
+                         incoming().senderId == request.auth.uid &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         (
+                           (incoming().roomType == 'community' && get(/databases/$(database)/documents/conversations/$(conversationId)).data.roomType == 'community' && incoming().memberUids.size() == 0) ||
+                           (incoming().roomType == 'direct' && request.auth.uid in incoming().memberUids && incoming().memberUids == get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberUids)
+                         );
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- 5. ISLAMIC COMMUNITY FORUMS ---
+    match /forum_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().visibility == 'community';
+      allow list: if isSignedIn() && existing().visibility == 'community';
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().keys().hasAll(['visibility', 'authorId', 'authorName', 'authorRole', 'category', 'title', 'body', 'likeCount', 'replyCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['visibility', 'authorId', 'authorName', 'authorRole', 'category', 'title', 'body', 'likeCount', 'replyCount', 'createdAt', 'updatedAt']) &&
+                       isValidForumPost(incoming()) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().likeCount == 0 &&
+                       incoming().replyCount == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidForumPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Author edits post content
+                         (existing().authorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'updatedAt'])) ||
+                         // Action: Atomic like toggle verified against /likes/{uid}
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt']) &&
+                          (
+                            (incoming().likeCount == existing().likeCount + 1 &&
+                             existsAfter(/databases/$(database)/documents/forum_posts/$(postId)/likes/$(request.auth.uid))) ||
+                            (incoming().likeCount == existing().likeCount - 1 &&
+                             !existsAfter(/databases/$(database)/documents/forum_posts/$(postId)/likes/$(request.auth.uid)))
+                          )) ||
+                         // Action: Reply count step (+/- 1)
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt']) &&
+                          (incoming().replyCount == existing().replyCount + 1 ||
+                           incoming().replyCount == existing().replyCount - 1))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(userId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(userId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(userId) && request.auth.uid == userId;
+      }
+
+      match /replies/{replyId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(replyId) && existing().visibility == 'community';
+        allow list: if isSignedIn() && existing().visibility == 'community';
+
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(replyId) &&
+                         incoming().keys().hasAll(['postId', 'visibility', 'authorId', 'authorName', 'authorRole', 'body', 'createdAt']) &&
+                         incoming().keys().hasOnly(['postId', 'visibility', 'authorId', 'authorName', 'authorRole', 'body', 'createdAt']) &&
+                         isValidForumReply(incoming()) &&
+                         incoming().postId == postId &&
+                         incoming().authorId == request.auth.uid &&
+                         exists(/databases/$(database)/documents/forum_posts/$(postId));
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(replyId) && existing().authorId == request.auth.uid;
+      }
+    }
+
+    // --- 6. FULTON COMMUNITY EVENTS ---
+    match /community_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && existing().visibility == 'community';
+      allow list: if isSignedIn() && existing().visibility == 'community';
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       incoming().keys().hasAll(['visibility', 'creatorId', 'creatorName', 'title', 'category', 'location', 'eventDateText', 'eventTimeText', 'eventEpochMillis', 'description', 'rsvpCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['visibility', 'creatorId', 'creatorName', 'title', 'category', 'location', 'eventDateText', 'eventTimeText', 'eventEpochMillis', 'description', 'rsvpCount', 'createdAt', 'updatedAt']) &&
+                       isValidCommunityEvent(incoming()) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().rsvpCount == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidCommunityEvent(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Creator updates event metadata
+                         (existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'location', 'eventDateText', 'eventTimeText', 'eventEpochMillis', 'description', 'updatedAt'])) ||
+                         // Action: Atomic RSVP toggle verified against /rsvps/{uid}
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['rsvpCount', 'updatedAt']) &&
+                          (
+                            (incoming().rsvpCount == existing().rsvpCount + 1 &&
+                             existsAfter(/databases/$(database)/documents/community_events/$(eventId)/rsvps/$(request.auth.uid))) ||
+                            (incoming().rsvpCount == existing().rsvpCount - 1 &&
+                             !existsAfter(/databases/$(database)/documents/community_events/$(eventId)/rsvps/$(request.auth.uid)))
+                          ))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(eventId) && existing().creatorId == request.auth.uid;
+
+      match /rsvps/{userId} {
+        allow get: if isSignedIn() && isValidId(eventId) && isValidId(userId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(eventId) &&
+                         isValidId(userId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'createdAt']) &&
+                         incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 80 &&
+                         isValidTimestamp(incoming().createdAt);
+
+        allow delete: if isSignedIn() && isValidId(eventId) && isValidId(userId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 7. DIRECTORY PLACES (Mosques, Halal Restaurants, Markets) ---
+    match /directory_places/{placeId} {
+      allow get: if isSignedIn() && isValidId(placeId) && existing().visibility == 'community';
+      allow list: if isSignedIn() && existing().visibility == 'community';
+
+      allow create: if isSignedIn() &&
+                       isValidId(placeId) &&
+                       incoming().keys().hasAll(['visibility', 'creatorId', 'name', 'placeType', 'halalTag', 'area', 'address', 'phone', 'website', 'hours', 'notes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['visibility', 'creatorId', 'name', 'placeType', 'halalTag', 'area', 'address', 'phone', 'website', 'hours', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidDirectoryPlace(incoming()) &&
+                       incoming().creatorId == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(placeId) &&
+                       isValidDirectoryPlace(incoming()) &&
+                       existing().creatorId == request.auth.uid &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'placeType', 'halalTag', 'area', 'address', 'phone', 'website', 'hours', 'notes', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(placeId) && existing().creatorId == request.auth.uid;
+    }
+
+    // --- 8. LOCAL CHARITY PROJECTS ---
+    match /charity_projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && existing().visibility == 'community';
+      allow list: if isSignedIn() && existing().visibility == 'community';
+
+      allow create: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       incoming().keys().hasAll(['visibility', 'creatorId', 'title', 'organizer', 'category', 'summary', 'goalCents', 'pledgedCents', 'pledgeCount', 'contactPhone', 'contactEmail', 'officialUrl', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['visibility', 'creatorId', 'title', 'organizer', 'category', 'summary', 'goalCents', 'pledgedCents', 'pledgeCount', 'contactPhone', 'contactEmail', 'officialUrl', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidCharityProject(incoming()) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().pledgedCents == 0 &&
+                       incoming().pledgeCount == 0 &&
+                       incoming().status == 'active';
+
+      allow update: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       isValidCharityProject(incoming()) &&
+                       existing().status == 'active' &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Creator edits project metadata or marks funded
+                         (existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'organizer', 'category', 'summary', 'goalCents', 'contactPhone', 'contactEmail', 'officialUrl', 'status', 'updatedAt'])) ||
+                         // Action: Community pledge increment
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['pledgedCents', 'pledgeCount', 'updatedAt']) &&
+                          incoming().pledgedCents > existing().pledgedCents &&
+                          incoming().pledgedCents <= existing().pledgedCents + 10000000 &&
+                          incoming().pledgeCount == existing().pledgeCount + 1)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(projectId) && existing().creatorId == request.auth.uid;
+    }
+  }
+}

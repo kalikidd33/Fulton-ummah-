@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Fulton Ummah</string>
+    <string name="notif_channel_prayer_name">Prayer Time Alerts</string>
+    <string name="notif_channel_prayer_desc">Daily prayer notifications calculated for Fulton, Missouri.</string>
+    <string name="notif_channel_event_name">Fulton Community Events</string>
+    <string name="notif_channel_event_desc">Alerts for new community gatherings and reminders in Fulton, Missouri.</string>
+</resources>

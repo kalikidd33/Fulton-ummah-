@@ -1,0 +1,6 @@
+{
+  "name": "Fulton Ummah",
+  "description": "Real-time Muslim community chat, forums, Fulton MO prayer times, event alerts, halal directory, charity pledges, and networking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
